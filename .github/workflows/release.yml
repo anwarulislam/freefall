@@ -1,6 +1,12 @@
 name: Release macOS DMG
 on:
   workflow_dispatch:
+    inputs:
+      runner:
+        description: Build host (use Intel for cross-compilation if ARM runners are busy)
+        type: choice
+        options: [macos-latest, macos-15-intel]
+        default: macos-latest
 
 permissions:
   contents: write
@@ -8,7 +14,7 @@ permissions:
 jobs:
   release:
     if: github.ref == 'refs/heads/main'
-    runs-on: macos-latest
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 30
     defaults:
       run:
@@ -19,7 +25,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh api "repos/$GITHUB_REPOSITORY/tarball/$GITHUB_SHA" | tar -xz --strip-components=1
-          test "$(uname -m)" = arm64
           version=$(plutil -extract CFBundleShortVersionString raw app/Resources/Freefall-Info.plist)
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           echo "TAG=v$version" >> "$GITHUB_ENV"
@@ -33,6 +38,7 @@ jobs:
                   let embedded = bundlePath + "/Contents/Resources/python/bin/python3.12"\
                   if exists(embedded) { return Command(executable: embedded, arguments: ["-I", "-B"] + serve) }
           ' "$file"
+          sed -i '' 's/swift build -c/swift build --arch arm64 -c/g' app/scripts/bundle.sh
           app/scripts/bundle.sh
           mkdir image
           mv app/build/Freefall.app image/
@@ -45,11 +51,10 @@ jobs:
           "$RUNNER_TEMP/tools/bin/pip" install uv
           uv="$RUNNER_TEMP/tools/bin/uv"
           export UV_PYTHON_INSTALL_DIR="$RUNNER_TEMP/runtime"
-          "$uv" python install 3.12 --no-bin
-          py=$("$uv" python find --managed-python 3.12)
+          "$uv" python install cpython-3.12-macos-aarch64-none --no-bin
           runtime="$PWD/image/Freefall.app/Contents/Resources/python"
-          ditto "$("$py" -c 'import sys; print(sys.prefix)')" "$runtime"
-          "$uv" pip install --target "$runtime/lib/python3.12/site-packages" --python "$runtime/bin/python3.12" .
+          ditto "$UV_PYTHON_INSTALL_DIR"/cpython-3.12.*-macos-aarch64-none "$runtime"
+          "$uv" pip install --target "$runtime/lib/python3.12/site-packages" --python-version 3.12 --python-platform aarch64-apple-darwin .
           codesign --force --options runtime --entitlements app/Resources/Freefall.entitlements --sign - image/Freefall.app
 
       - name: Create and test the mounted disk image
@@ -62,7 +67,13 @@ jobs:
           app="$mount/Freefall.app"
           codesign --verify --strict "$app"
           test -x "$app/Contents/MacOS/Freefall"
-          "$app/Contents/Resources/python/bin/python3.12" -I -B -m freefall.cli serve --help
+          runtime="$app/Contents/Resources/python"
+          lipo "$app/Contents/MacOS/Freefall" -verify_arch arm64
+          lipo "$runtime/bin/python3.12" -verify_arch arm64
+          test -f "$runtime/lib/python3.12/site-packages/freefall/cli.py"
+          if [[ $(uname -m) == arm64 ]]; then
+            "$runtime/bin/python3.12" -I -B -m freefall.cli serve --help
+          fi
           shasum -a 256 "$DMG" > "$DMG.sha256"
 
       - name: Publish a new GitHub Release
