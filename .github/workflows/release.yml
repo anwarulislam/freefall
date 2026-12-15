@@ -30,14 +30,11 @@ jobs:
           echo "TAG=v$version" >> "$GITHUB_ENV"
           echo "DMG=Freefall-$version-arm64.dmg" >> "$GITHUB_ENV"
 
+      - name: Test Swift app and launcher
+        run: app/scripts/test.sh
+
       - name: Build release app with a bundle-relative Python launcher
         run: |
-          file=app/Sources/FreefallCore/BrainLaunch.swift
-          grep -q 'let nearRoot = rootNextTo' "$file"
-          sed -i '' '/let nearRoot = rootNextTo/i\
-                  let embedded = bundlePath + "/Contents/Resources/python/bin/python3.12"\
-                  if exists(embedded) { return Command(executable: embedded, arguments: ["-I", "-B"] + serve) }
-          ' "$file"
           sed -i '' 's/swift build -c/swift build --arch arm64 -c/g' app/scripts/bundle.sh
           app/scripts/bundle.sh
           mkdir image
@@ -82,4 +79,4 @@ jobs:
         run: |
           gh release create "$TAG" "$DMG" "$DMG.sha256" --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" --title "Freefall $TAG for Apple silicon" \
-            --notes "Requires macOS 14 or later on Apple silicon. Open the DMG and drag Freefall into Applications. Python and the local service are included. This build is ad-hoc signed and has not been notarized by Apple. macOS may block the first launch."
+            --notes "Requires macOS 14 or later on Apple silicon. Open the DMG and drag Freefall into Applications. Python and the local service are included. For key-free typed tasks, install the Codex CLI, sign in with ChatGPT using codex login, and choose Codex in Settings → Models. Voice and Live use separate services. This build is ad-hoc signed and has not been notarized by Apple. macOS may block the first launch."

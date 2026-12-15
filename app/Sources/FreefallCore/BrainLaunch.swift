@@ -26,6 +26,8 @@ public enum BrainLaunch {
     public static let providers: [Provider] = [
         Provider(name: "OpenRouter", vendor: "openrouter", keyAccount: "OPENROUTER_API_KEY",
                  defaultModel: "google/gemini-3.1-flash-lite", keyHint: "One key for many models: openrouter.ai/keys"),
+        Provider(name: "Codex", vendor: "codex", keyAccount: nil,
+                 defaultModel: "default", keyHint: "Run codex login with ChatGPT. Typed tasks and screenshots use your plan. Voice and Live need separate keys."),
         Provider(name: "OpenAI", vendor: "openai", keyAccount: "OPENAI_API_KEY",
                  defaultModel: "gpt-6-luna", keyHint: "platform.openai.com/api-keys"),
         Provider(name: "Anthropic", vendor: "anthropic", keyAccount: "ANTHROPIC_API_KEY",
@@ -89,7 +91,10 @@ public enum BrainLaunch {
     public static func command(install: Install?, bundlePath: String, uvCandidates: [String],
                                host: String, port: Int, providerSpec: String,
                                exists: (String) -> Bool) throws -> Command {
-        let serve = ["-m", "freefall.cli", "serve", "--host", host, "--port", String(port), "--provider", providerSpec]
+        var serve = ["-m", "freefall.cli", "serve", "--host", host, "--port", String(port), "--provider", providerSpec]
+        if providerSpec.hasPrefix("codex:") { serve += ["--decider", "local"] }
+        let embedded = bundlePath + "/Contents/Resources/python/bin/python3.12"
+        if exists(embedded) { return Command(executable: embedded, arguments: ["-I", "-B"] + serve) }
         let nearRoot = rootNextTo(bundlePath: bundlePath)
         let roots = [install?.root, nearRoot].compactMap { $0 }.filter { exists($0 + "/pyproject.toml") }
         let pythons = [install?.python] + roots.map { $0 + "/.venv/bin/python" }

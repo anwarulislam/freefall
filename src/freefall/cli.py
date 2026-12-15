@@ -48,7 +48,7 @@ def _config_from_args(args) -> Config:
 
 def _vendor_has_key(cfg: Config, spec: str) -> bool:
     vendor, rest = split_spec(spec)
-    if vendor in {"local", "heuristic", "none", "fake"}:
+    if vendor in {"local", "heuristic", "none", "fake", "codex"}:
         return True
     if vendor in {"openai", "openai-decisions", "decisions"}:
         return cfg.api_key("openai") is not None

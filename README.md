@@ -39,6 +39,19 @@ make demo                     # scripted dry run, no key needed
 make doctor                   # what is missing, and how to fix it, in plain words
 ```
 
+## Use a ChatGPT sign-in with Codex
+
+Install the Codex CLI on the Mac running the brain and run `codex login` with ChatGPT.
+Choose **Codex** in onboarding or **Settings → Models**. Leave the model at `default`
+for the CLI default or enter a model ID available on your plan. For the terminal,
+use `freefall run --provider codex:default --decider local --text "Describe the screen"`.
+
+Typed tasks send screen frames and task context to Codex and count against your plan.
+Freefall starts a fresh, read-only CLI session per turn, ignores personal Codex configuration,
+and waits for its final answer before applying the usual action checks. The app uses
+the offline decision checker. The CLI manages sign-in. Freefall does not read token files.
+Voice transcription and Live mode still require their own supported services and keys.
+
 ## How it works
 
 <p align="center">

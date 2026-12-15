@@ -132,6 +132,10 @@ struct SettingsView: View {
                         .onSubmit { state.brainSettingsChanged() }
                 }
             }
+            let selected = BrainLaunch.provider(named: state.provider)
+            if selected.vendor == "codex" {
+                Text(selected.keyHint).font(T.callout).foregroundStyle(P.ink2)
+            }
         }
     }
 

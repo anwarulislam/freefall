@@ -12,6 +12,17 @@ import Testing
         #expect(BrainLaunch.provider(named: "Demo").keyAccount == nil)
     }
 
+    @Test func codexUsesLocalDecisionsAndEmbeddedPython() throws {
+        #expect(BrainLaunch.provider(named: "Codex").keyAccount == nil)
+        let spec = BrainLaunch.spec(provider: "Codex", model: "")
+        #expect(spec == "codex:default")
+        let embedded = app + "/Contents/Resources/python/bin/python3.12"
+        let cmd = try BrainLaunch.command(install: nil, bundlePath: app, uvCandidates: [],
+            host: "localhost", port: 8765, providerSpec: spec, exists: { $0 == embedded })
+        #expect(cmd.executable == embedded)
+        #expect(Array(cmd.arguments.suffix(4)) == ["--provider", spec, "--decider", "local"])
+    }
+
     @Test func demoModelAlwaysGetsADryRun() {
         // Demo picked with Drive allowed: the scripted click and typing must stay a dry run.
         for requested in InputMode.allCases {

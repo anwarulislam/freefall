@@ -12,6 +12,7 @@ __all__ = ["get_provider", "VENDORS", "Provider", "Message", "Frame", "ToolSpec"
 
 # vendor alias -> module name inside freefall.providers
 VENDORS: dict[str, str] = {
+    "codex": "codex",
     "openai": "openai_responses",
     "openai-responses": "openai_responses",
     "openai-realtime": "openai_realtime",

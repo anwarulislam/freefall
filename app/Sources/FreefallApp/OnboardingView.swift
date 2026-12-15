@@ -52,6 +52,11 @@ struct OnboardingView: View {
     var isPermissionPage: Bool { page.rawValue <= Page.accessibility.rawValue }
 
     func next() {
+        if page == .tryIt && chosen.vendor == "codex" {
+            state.onboarded = true
+            finish()
+            return
+        }
         if let n = Page(rawValue: page.rawValue + 1) { page = n }
     }
 
@@ -74,7 +79,7 @@ struct OnboardingView: View {
     var copy: Copy {
         switch page {
         case .microphone:
-            return Copy(title: "Let Freefall hear you", body: "Freefall listens only while you hold the talk keys. Audio goes to the model you pick and nowhere else.",
+            return Copy(title: "Let Freefall hear you", body: "Freefall listens only while you hold the talk keys. Voice transcription uses a separate service.",
                         pane: "Privacy_Microphone", waiting: "Waiting for Microphone")
         case .screen:
             return Copy(title: "Let Freefall see your screen", body: "Freefall looks at your screen only while a task runs, so it knows where to click. Frames go to the model you pick and nowhere else.",
@@ -83,7 +88,7 @@ struct OnboardingView: View {
             return Copy(title: "Let Freefall use your apps", body: "Accessibility lets Freefall press buttons and type for you, and stop the moment you touch the mouse or keyboard.",
                         pane: "Privacy_Accessibility", waiting: "Waiting for Accessibility")
         case .model:
-            return Copy(title: "Pick a model", body: "Any provider works. Your key goes to the login Keychain and is handed only to the brain on this Mac.",
+            return Copy(title: "Pick a model", body: "Choose Codex to use your ChatGPT sign-in, or select another provider. API keys are saved in your login Keychain.",
                         pane: "", waiting: "")
         case .tryIt:
             return Copy(title: "Try a dry run", body: "Freefall looks at your screen and plans its steps. Dry run: it draws where it would act and clicks nothing.",
