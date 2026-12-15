@@ -1,0 +1,74 @@
+name: Release macOS DMG
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: macos-15
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Extract source archive at the dispatched commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/tarball/$GITHUB_SHA" | tar -xz --strip-components=1
+          test "$(uname -m)" = arm64
+          version=$(plutil -extract CFBundleShortVersionString raw app/Resources/Freefall-Info.plist)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "TAG=v$version" >> "$GITHUB_ENV"
+          echo "DMG=Freefall-$version-arm64.dmg" >> "$GITHUB_ENV"
+
+      - name: Build release app with a bundle-relative Python launcher
+        run: |
+          file=app/Sources/FreefallCore/BrainLaunch.swift
+          grep -q 'let nearRoot = rootNextTo' "$file"
+          sed -i '' '/let nearRoot = rootNextTo/i\
+                  let embedded = bundlePath + "/Contents/Resources/python/bin/python3.12"\
+                  if exists(embedded) { return Command(executable: embedded, arguments: ["-I", "-B"] + serve) }
+          ' "$file"
+          app/scripts/bundle.sh
+          mkdir image
+          mv app/build/Freefall.app image/
+          ln -s /Applications image/Applications
+          cp LICENSE image/
+
+      - name: Embed standalone Python and project dependencies
+        run: |
+          python3 -m venv "$RUNNER_TEMP/tools"
+          "$RUNNER_TEMP/tools/bin/pip" install uv
+          uv="$RUNNER_TEMP/tools/bin/uv"
+          export UV_PYTHON_INSTALL_DIR="$RUNNER_TEMP/runtime"
+          "$uv" python install 3.12 --no-bin
+          py=$("$uv" python find --managed-python 3.12)
+          runtime="$PWD/image/Freefall.app/Contents/Resources/python"
+          ditto "$("$py" -c 'import sys; print(sys.prefix)')" "$runtime"
+          "$uv" pip install --target "$runtime/lib/python3.12/site-packages" --python "$runtime/bin/python3.12" .
+          codesign --force --options runtime --entitlements app/Resources/Freefall.entitlements --sign - image/Freefall.app
+
+      - name: Create and test the mounted disk image
+        run: |
+          hdiutil create -volname Freefall -srcfolder image -format UDZO "$DMG"
+          hdiutil verify "$DMG"
+          mount="$RUNNER_TEMP/Test Volume"
+          hdiutil attach -readonly -nobrowse -mountpoint "$mount" "$DMG"
+          trap 'hdiutil detach "$mount"' EXIT
+          app="$mount/Freefall.app"
+          codesign --verify --strict "$app"
+          test -x "$app/Contents/MacOS/Freefall"
+          "$app/Contents/Resources/python/bin/python3.12" -I -B -m freefall.cli serve --help
+          shasum -a 256 "$DMG" > "$DMG.sha256"
+
+      - name: Publish a new GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$TAG" "$DMG" "$DMG.sha256" --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --title "Freefall $TAG for Apple silicon" \
+            --notes "Requires macOS 14 or later on Apple silicon. Open the DMG and drag Freefall into Applications. Python and the local service are included. This build is ad-hoc signed and has not been notarized by Apple. macOS may block the first launch."
